@@ -1,65 +1,50 @@
-name: Release build
+
+name: PojavLauncher iOS Build
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
-    name: Build for ${{ matrix.platform_name }}
-    runs-on: macos-latest
+    runs-on: macos-14
     strategy:
-      fail-fast: false
       matrix:
         include:
-          - platform_name: iOS (TrollStore / Sideload)
-            build_target: package_ipa
-            artifact_path: build/*.ipa
-          - platform_name: iOS (Jailbreak)
-            build_target: package_deb
-            artifact_path: build/*.deb
+          - name: Sideload
+            trollstore: '0'
+            artifact: artifacts/*.ipa
+          - name: TrollStore
+            trollstore: '1'
+            artifact: artifacts/*.tipa
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Install build dependencies
-        run: |
-          brew update
-          brew install cmake ldid dpkg wget make
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
 
-      - name: Get JRE 8
-        run: |
-          mkdir -p JavaApp/src/main/resources/runtimes/8
-          wget -q "PUT_DIRECT_JRE_8_URL_HERE" -O jre8.tar.xz
-          tar -xf jre8.tar.xz -C JavaApp/src/main/resources/runtimes/8
-          rm jre8.tar.xz
+      - name: Install dependencies
+        run: brew install cmake ldid wget make
 
-      - name: Get JRE 17
-        run: |
-          mkdir -p JavaApp/src/main/resources/runtimes/17
-          wget -q "PUT_DIRECT_JRE_17_URL_HERE" -O jre17.tar.xz
-          tar -xf jre17.tar.xz -C JavaApp/src/main/resources/runtimes/17
-          rm jre17.tar.xz
-
-      - name: Get JRE 21
-        run: |
-          mkdir -p JavaApp/src/main/resources/runtimes/21
-          wget -q "PUT_DIRECT_JRE_21_URL_HERE" -O jre21.tar.xz
-          tar -xf jre21.tar.xz -C JavaApp/src/main/resources/runtimes/21
-          rm jre21.tar.xz
-
-      - name: Build PojavLauncher
+      - name: Build
         run: |
           export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
-          make -j$(sysctl -n hw.ncpu) ${{ matrix.build_target }}
+          make clean
+          make -j"$(sysctl -n hw.ncpu)" package PLATFORM=2 TROLLSTORE_JIT_ENT=${{ matrix.trollstore }}
 
-      - name: Upload Artifacts
+      - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: PojavLauncher-${{ matrix.build_target }}
-          path: ${{ matrix.artifact_path }}
+          name: PojavLauncher-${{ matrix.name }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error
+          retention-days: 14
