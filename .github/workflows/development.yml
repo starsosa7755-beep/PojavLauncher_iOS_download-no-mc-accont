@@ -23,7 +23,7 @@ jobs:
       - name: Set up Java 8
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: '8'
 
       - name: Install build dependencies
@@ -33,7 +33,15 @@ jobs:
         run: |
           export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
           make clean
-          make -j"$(sysctl -n hw.ncpu)" package PLATFORM=2
+          make -j"$(sysctl -n hw.ncpu)" package PLATFORM=2 BOOTJDK="$JAVA_HOME/bin"
+
+      - name: Verify bundled iOS Java runtimes
+        run: |
+          for version in 8 17 21; do
+            test -f "artifacts/java_runtimes/java-$version-openjdk/release"
+            echo "Found Java $version at artifacts/java_runtimes/java-$version-openjdk"
+          done
+          test -d "artifacts/Payload/PojavLauncher.app/java_runtimes"
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
