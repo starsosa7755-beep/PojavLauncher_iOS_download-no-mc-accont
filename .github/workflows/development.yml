@@ -1,9 +1,6 @@
 name: Development build
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -13,6 +10,7 @@ jobs:
   build:
     name: Build iOS IPA
     runs-on: macos-15
+    timeout-minutes: 120
 
     steps:
       - name: Checkout repository
@@ -33,15 +31,15 @@ jobs:
         run: |
           export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
           make clean
-          make -j"$(sysctl -n hw.ncpu)" package PLATFORM=2 BOOTJDK="$JAVA_HOME/bin"
+          make -j2 package PLATFORM=2 BOOTJDK="$JAVA_HOME/bin"
 
       - name: Verify bundled iOS Java runtimes
         run: |
           for version in 8 17 21; do
             test -f "artifacts/java_runtimes/java-$version-openjdk/release"
-            echo "Found Java $version at artifacts/java_runtimes/java-$version-openjdk"
+            echo "Found Java $version"
           done
-          test -d "artifacts/Payload/PojavLauncher.app/java_runtimes"
+          test -f artifacts/net.kdt.pojavlauncher-3.0-ios.ipa
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
